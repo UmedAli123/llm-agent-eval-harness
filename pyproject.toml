@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llm-agent-eval-harness"
+version = "0.1.0"
+description = "Production-style evaluation harness for LLM agents and RAG: golden datasets, rubric scoring, LLM-as-judge, citation checks, regression gates, and reports."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Umed Ali" }]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+eval-harness = "eval_harness.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["eval_harness*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
