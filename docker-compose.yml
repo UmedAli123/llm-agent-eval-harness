@@ -1,0 +1,8 @@
+services:
+  eval-harness:
+    build: .
+    # Optional real judge: set these in your shell / .env, never commit a key.
+    environment:
+      - EVAL_JUDGE_BASE_URL=${EVAL_JUDGE_BASE_URL:-}
+      - EVAL_JUDGE_API_KEY=${EVAL_JUDGE_API_KEY:-}
+      - EVAL_JUDGE_MODEL=${EVAL_JUDGE_MODEL:-}
