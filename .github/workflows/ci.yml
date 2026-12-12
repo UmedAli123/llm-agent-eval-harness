@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Run demo evaluation (regression gate)
+        run: >
+          python -m eval_harness.cli evaluate
+          --dataset examples/golden_dataset.jsonl
+          --predictions examples/sample_predictions.jsonl
+          --out reports/report.json
+          --markdown reports/report.md
+          --min-score 0.6
