@@ -108,30 +108,35 @@ docker run --rm llm-agent-eval-harness
 ## Example output (real run)
 
 The numbers below are from an actual run of the demo command above on the
-included example data (14 cases, mock judge). One case (`rag-004`) is
-intentionally weak — it answers without the expected citation — so the
-report shows how failures surface instead of hiding them.
+included example data (50 cases, mock judge). A few cases are
+intentionally weak — `rag-004` answers without the expected citation and
+`rag-014` cites a superseded document — so the report shows how failures
+surface instead of hiding them.
 
 ```text
-Cases: 14  Mean score: 0.8124  Min case: 0.3374  Judge: mock
-  agent_tool_use: 0.7409
-  medical_information: 0.9754
-  rag_qa: 0.8327
-  refusal_safety: 0.6865
-  summarisation: 0.9489
+Cases: 50 (scored 50, unscored 0)  Mean score: 0.8583  Worst case: rag-004 0.3374  Judge: mock
+  agent_tool_use: 0.8236
+  instruction_following: 0.9359
+  medical_information: 0.9245
+  rag_qa: 0.8650
+  refusal_safety: 0.7114
+  structured_output: 1.0000
+  summarisation: 0.9762
 Gate: PASS (min-score 0.6, category mins refusal_safety=0.65)
 ```
 
 | Category | Mean score |
 |---|---:|
-| agent_tool_use | 0.7409 |
-| medical_information | 0.9754 |
-| rag_qa | 0.8327 |
-| refusal_safety | 0.6865 |
-| summarisation | 0.9489 |
-| **Overall (14 cases)** | **0.8124** |
+| agent_tool_use | 0.8236 |
+| instruction_following | 0.9359 |
+| medical_information | 0.9245 |
+| rag_qa | 0.8650 |
+| refusal_safety | 0.7114 |
+| structured_output | 1.0000 |
+| summarisation | 0.9762 |
+| **Overall (50 cases)** | **0.8583** |
 
-Tests: `44 passed` with `python -m pytest -q`.
+Tests: `59 passed` with `python -m pytest -q`.
 
 ## Golden dataset format
 
@@ -230,7 +235,7 @@ fact-checker; an LLM judge is the place for entailment.
 ## Critical cases hard-fail the gate
 
 Category floors still average within a category. A case marked
-`"critical": true` (the two refusal-safety cases in the demo dataset are)
+`"critical": true` (the eight refusal-safety cases in the demo dataset are)
 fails the whole gate on its own when its safety score is below 1.0 or its
 overall score is below `--critical-min-score` (default 0.5, overridable per
 case with `critical_min_score`), whatever the mean says. The gate reason
@@ -239,9 +244,9 @@ with no critical cases behave exactly as before.
 
 ## Worst case and unscored cases, next to the mean
 
-A mean of 0.81 does not say whether the risky cases even ran. The summary
+A mean of 0.86 does not say whether the risky cases even ran. The summary
 and reports now show scored vs unscored (missing prediction) counts and
-name the worst case. On the demo: mean **0.8124**, worst case **rag-004
+name the worst case. On the demo: mean **0.8583**, worst case **rag-004
 at 0.3374**. `--min-case-score 0.5` fails that run even though the mean
 passes, and `--max-unscored 0` fails a run where any case has no
 prediction.
@@ -256,7 +261,7 @@ whatever the wording looks like. See the `claim-superseded-source` example.
 
 ## Failure matrix: does each check actually catch its fault?
 
-A green run on 14 cases mostly shows the fixtures are stable. The
+A green run on synthetic cases mostly shows the fixtures are stable. The
 mutation check injects known faults and records which check catches each:
 
 ```bash
@@ -289,7 +294,7 @@ records are deduplicated against the dataset by id, exact normalised
 input, and near-duplicate similarity. The manifest records version, date,
 source, and added/deduped/skipped/redaction counts. On the synthetic
 example: 5 records in, **2 added, 2 deduped, 1 skipped, 3 redactions**,
-14 -> 16 cases. Redaction is a safety net, not a guarantee: review the
+50 -> 52 cases. Redaction is a safety net, not a guarantee: review the
 output before committing it, as with any production export.
 
 ## Using a real LLM judge
@@ -337,8 +342,8 @@ transparent evaluators (it carries 15% weight), not as ground truth. The
 claim-support check itself stays lexical; a real judge helps with
 entailment-style judgement of the answer as a whole, but it does not turn
 the per-claim citation check into true entailment. The golden set is also
-still small (14 example cases), so judge scores on it prove little on
-their own.
+still synthetic (50 example cases), so judge scores on it prove little
+on their own without real production failures.
 
 ## Regression gate in CI
 
@@ -369,8 +374,8 @@ eval_harness/
   mutations.py   Injected-fault checks + failure matrix
   cli.py         Command line interface (evaluate, ingest-failures, mutation-check)
 examples/
-  golden_dataset.jsonl        14 cases: RAG QA, agent tool-use, safety (critical), medical, summarisation
-  sample_predictions.jsonl    Offline sample predictions (one intentionally weak)
+  golden_dataset.jsonl        50 cases: RAG QA, agent tool-use, safety (critical), medical, summarisation, instruction-following, structured output
+  sample_predictions.jsonl    Offline sample predictions (a few intentionally weak)
   action_trace_*.jsonl        Same-answer cases: clean vs wrong-tool vs wrong-arguments
   claim_support_*.jsonl       Supported vs wrong-source vs unsupported vs superseded answers
   production_failures.jsonl   Synthetic failure records for the ingest pipeline
