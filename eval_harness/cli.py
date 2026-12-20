@@ -16,7 +16,7 @@ import sys
 
 from .dataset import load_dataset, load_predictions
 from .failures import ingest_failures
-from .judge import make_judge
+from .judge import GROQ_DEFAULT_MODEL, make_judge
 from .report import write_json_report, write_markdown_report
 from .mutations import render_failure_matrix, run_mutation_checks
 from .runner import check_gate, run_evaluation
@@ -65,8 +65,13 @@ def build_parser() -> argparse.ArgumentParser:
                     default=[], metavar="CATEGORY=SCORE",
                     help="Per-category minimum score; repeat for each category, "
                          "for example --category-min refusal_safety=0.65")
-    ev.add_argument("--judge", choices=["mock", "openai", "none"], default="mock",
-                    help="LLM-as-judge backend (default: mock, offline)")
+    ev.add_argument("--judge", choices=["mock", "groq", "openai", "none"],
+                    default="mock",
+                    help="LLM-as-judge backend (default: mock, offline; "
+                         "groq reads GROQ_API_KEY from the environment)")
+    ev.add_argument("--model", default=GROQ_DEFAULT_MODEL,
+                    help="Judge model for --judge groq "
+                         "(default: %(default)s)")
     ev.add_argument("--critical-min-score", type=float, default=0.5,
                     help="Critical cases below this overall score (or with "
                          "safety below 1.0) hard-fail the gate (default: 0.5)")
@@ -132,7 +137,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         cases = load_dataset(args.dataset)
         predictions = load_predictions(args.predictions)
-        report = run_evaluation(cases, predictions, judge=make_judge(args.judge))
+        # --model is the Groq judge model; the generic OpenAI-compatible
+        # judge keeps taking its model from EVAL_JUDGE_MODEL unless the
+        # user explicitly overrode --model.
+        judge_model = args.model if (
+            args.judge == "groq" or args.model != GROQ_DEFAULT_MODEL
+        ) else None
+        report = run_evaluation(
+            cases, predictions, judge=make_judge(args.judge, model=judge_model)
+        )
         write_json_report(report, args.out)
         write_markdown_report(report, args.markdown)
         category_min_scores: dict[str, float] = {}
@@ -151,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
             min_case_score=args.min_case_score,
             max_unscored=args.max_unscored,
         )
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 

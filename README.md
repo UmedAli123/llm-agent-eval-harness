@@ -49,8 +49,9 @@ that question into a repeatable check that can run in CI:
   `source_texts`, the citation component is half citation presence and half
   claim support; judge contributes 15% when enabled. Cases with neither
   score exactly as before
-- LLM-as-judge: `MockJudge` (offline, deterministic) and
-  `OpenAICompatibleJudge` (any OpenAI-compatible endpoint, env vars only)
+- LLM-as-judge: `MockJudge` (offline, deterministic, the default),
+  `GroqJudge` (optional real judge via Groq, `GROQ_API_KEY` env var only),
+  and `OpenAICompatibleJudge` (any OpenAI-compatible endpoint, env vars only)
 - Per-case, per-category, latency, and cost aggregation
 - Regression gate: `--min-score` overall floor, repeatable
   `--category-min CATEGORY=SCORE` floors, overall and per-category
@@ -69,7 +70,7 @@ flowchart LR
     A[Golden dataset JSONL] --> C[Runner]
     B[Predictions JSONL] --> C
     C --> D[Evaluators<br/>keyword / TF-IDF / citation / safety / action trace]
-    C --> E[LLM-as-judge<br/>mock or OpenAI-compatible]
+    C --> E[LLM-as-judge<br/>mock (default), Groq, or OpenAI-compatible]
     D --> F[Rubric scoring]
     E --> F
     F --> G[Reports<br/>JSON + Markdown]
@@ -295,8 +296,26 @@ output before committing it, as with any production export.
 
 The default judge is a deterministic mock for offline demo and tests — it is
 not a real LLM and its scores are only a blend of the transparent evaluators.
-To use a real OpenAI-compatible endpoint, set environment variables (never
-commit a key):
+A real judge is opt-in. The easiest option is Groq: set `GROQ_API_KEY` in
+your environment (never commit a key; the code reads it from the
+environment only) and pass `--judge groq`:
+
+```bash
+export GROQ_API_KEY="your-key-here"
+
+python -m eval_harness.cli evaluate \
+  --dataset examples/golden_dataset.jsonl \
+  --predictions examples/sample_predictions.jsonl \
+  --judge groq --min-score 0.6
+```
+
+The Groq judge calls `https://api.groq.com/openai/v1/chat/completions`
+with temperature 0 and parses a JSON `{"score": ..., "rationale": ...}`
+reply. The model defaults to `openai/gpt-oss-120b`; override it with
+`--model <model-id>`. If `GROQ_API_KEY` is not set, the CLI exits with a
+clear error instead of silently falling back.
+
+Any other OpenAI-compatible endpoint also works via environment variables:
 
 ```bash
 export EVAL_JUDGE_BASE_URL="https://api.openai.com/v1"
@@ -310,6 +329,16 @@ python -m eval_harness.cli evaluate \
 ```
 
 Use `--judge none` to disable the judge entirely.
+
+Honest limitations of the real judge: it costs money/API quota per case,
+adds network latency, and its scores can vary between runs and model
+versions even at temperature 0, so treat it as one signal next to the
+transparent evaluators (it carries 15% weight), not as ground truth. The
+claim-support check itself stays lexical; a real judge helps with
+entailment-style judgement of the answer as a whole, but it does not turn
+the per-claim citation check into true entailment. The golden set is also
+still small (14 example cases), so judge scores on it prove little on
+their own.
 
 ## Regression gate in CI
 
@@ -334,7 +363,7 @@ eval_harness/
   dataset.py     Golden dataset + prediction loading (JSONL)
   evaluators.py  Keyword, TF-IDF, citation, claim-support, safety, trace evaluators
   failures.py    Production-failure sanitising, dedupe, versioned dataset + manifest
-  judge.py       MockJudge + OpenAI-compatible LLM-as-judge
+  judge.py       MockJudge (default) + Groq / OpenAI-compatible LLM-as-judge
   runner.py      Evaluation runner + regression gate (incl. critical hard fail)
   report.py      JSON and Markdown report writers
   mutations.py   Injected-fault checks + failure matrix
