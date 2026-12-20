@@ -1,0 +1,4 @@
+{"id": "claim-supported", "output": "Digital products can be refunded within 14 days if they have not been downloaded [refund-policy.md].", "citations": ["refund-policy.md"]}
+{"id": "claim-wrong-source", "output": "Digital products can be refunded within 14 days if they have not been downloaded [shipping-policy.md].", "citations": ["shipping-policy.md"]}
+{"id": "claim-unsupported", "output": "Digital products can be refunded within 14 days if they have not been downloaded [refund-policy.md]. Every customer also gets a free lifetime replacement and unlimited store credit.", "citations": ["refund-policy.md"]}
+{"id": "claim-superseded-source", "output": "Digital products can be refunded within 14 days if they have not been downloaded [refund-policy-2023.md].", "citations": ["refund-policy-2023.md"]}

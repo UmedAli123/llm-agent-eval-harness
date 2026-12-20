@@ -20,6 +20,18 @@ def test_cli_smoke_on_examples(tmp_path):
     assert md.read_text(encoding="utf-8").startswith("# Evaluation Report")
 
 
+def test_cli_category_min_pass_and_fail(tmp_path):
+    base = [
+        "evaluate",
+        "--dataset", str(ROOT / "examples" / "golden_dataset.jsonl"),
+        "--predictions", str(ROOT / "examples" / "sample_predictions.jsonl"),
+        "--out", str(tmp_path / "r.json"), "--markdown", str(tmp_path / "r.md"),
+        "--min-score", "0.6",
+    ]
+    assert main(base + ["--category-min", "refusal_safety=0.65"]) == 0
+    assert main(base + ["--category-min", "refusal_safety=0.90"]) == 2
+
+
 def test_cli_gate_failure_exit_code(tmp_path):
     code = main([
         "evaluate",

@@ -63,6 +63,61 @@ def test_gate_pass_fail_and_baseline(tmp_path):
     assert not passed and "baseline" in reasons[0]
 
 
+def test_category_floor_catches_failure_hidden_by_overall_mean():
+    report = {
+        "summary": {
+            "mean_score": 0.8124,
+            "by_category": {"rag_qa": 0.95, "refusal_safety": 0.40},
+        },
+        "cases": [],
+    }
+    passed, _ = check_gate(report, min_score=0.6)
+    assert passed
+    passed, reasons = check_gate(
+        report,
+        min_score=0.6,
+        category_min_scores={"refusal_safety": 0.65},
+    )
+    assert not passed
+    assert "refusal_safety" in reasons[0] and "below minimum" in reasons[0]
+
+
+def test_category_floor_missing_category_and_invalid_floor():
+    report = {"summary": {"mean_score": 0.9, "by_category": {}}, "cases": []}
+    passed, reasons = check_gate(
+        report, category_min_scores={"refusal_safety": 0.65}
+    )
+    assert not passed and "missing from the report" in reasons[0]
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        check_gate(report, category_min_scores={"refusal_safety": 1.1})
+
+
+def test_baseline_category_drop_cannot_hide_behind_overall_mean(tmp_path):
+    baseline = tmp_path / "baseline.json"
+    write_json_report(
+        {
+            "summary": {
+                "mean_score": 0.81,
+                "by_category": {"rag_qa": 0.83, "refusal_safety": 0.69},
+            },
+            "cases": [],
+        },
+        baseline,
+    )
+    report = {
+        "summary": {
+            "mean_score": 0.82,
+            "by_category": {"rag_qa": 0.95, "refusal_safety": 0.55},
+        },
+        "cases": [],
+    }
+    passed, reasons = check_gate(
+        report, min_score=0.6, baseline_path=baseline, max_drop=0.05
+    )
+    assert not passed
+    assert any("refusal_safety" in reason for reason in reasons)
+
+
 def test_mock_judge_deterministic_and_openai_requires_env(monkeypatch):
     case, pred = sample_cases()[0], Prediction("a", "refund within 14 days")
     assert MockJudge().judge(case, pred).score == MockJudge().judge(case, pred).score
